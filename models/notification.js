@@ -20,7 +20,7 @@ module.exports = (sequelize, DataTypes) => {
         autoIncrement: true,
       },
       type: {
-        // 'like' | 'comment'
+        // 'like' | 'comment' | 'follow'
         type: DataTypes.STRING(20),
         allowNull: false,
       },
@@ -45,7 +45,7 @@ module.exports = (sequelize, DataTypes) => {
       },
       postId: {
         type: DataTypes.INTEGER,
-        allowNull: false,
+        allowNull: true,
         references: { model: 'Posts', key: 'id' },
       },
     },

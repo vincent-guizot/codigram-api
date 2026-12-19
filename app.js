@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const swaggerUi = require('swagger-ui-express');
 
 const swaggerSpec = require('./docs/swagger');
@@ -12,6 +13,9 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Melayani file upload statis dari folder /files
+app.use('/files', express.static(path.join(__dirname, 'files')));
 
 // Home
 app.get('/', (req, res) => {

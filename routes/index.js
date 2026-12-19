@@ -7,6 +7,8 @@ const commentRoutes = require('./comment.routes');
 const likeRoutes = require('./like.routes');
 const profileRoutes = require('./profile.routes');
 const notificationRoutes = require('./notification.routes');
+const uploadRoutes = require('./upload.routes');
+const userRoutes = require('./user.routes');
 
 const router = Router();
 
@@ -17,5 +19,7 @@ router.use('/comments', commentRoutes);
 router.use('/likes', likeRoutes);
 router.use('/profile', profileRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/upload', uploadRoutes);
+router.use('/users', userRoutes);
 
 module.exports = router;

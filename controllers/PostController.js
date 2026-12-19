@@ -4,7 +4,17 @@ const ApiResponse = require('../utils/ApiResponse');
 class PostController {
   getAll = async (req, res, next) => {
     try {
-      const posts = await postService.findAll();
+      const { categoryId, userId, search, page, limit, feed } = req.query;
+      const currentUserId = req.user ? req.user.id : null;
+      const posts = await postService.findAll({
+        categoryId,
+        userId,
+        search,
+        page,
+        limit,
+        currentUserId,
+        feed,
+      });
       return ApiResponse.success(res, { message: 'Posts fetched successfully', data: posts });
     } catch (err) {
       next(err);
@@ -13,7 +23,8 @@ class PostController {
 
   getById = async (req, res, next) => {
     try {
-      const post = await postService.findById(req.params.id);
+      const currentUserId = req.user ? req.user.id : null;
+      const post = await postService.findById(req.params.id, currentUserId);
       return ApiResponse.success(res, { message: 'Post fetched successfully', data: post });
     } catch (err) {
       next(err);

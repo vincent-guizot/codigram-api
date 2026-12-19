@@ -31,8 +31,8 @@ class NotificationService {
     return Notification.findAll({
       where: { recipientId: userId },
       include: [
-        { model: User, as: 'actor', attributes: ['id', 'username'] },
-        { model: Post, attributes: ['id', 'caption'] },
+        { model: User, as: 'actor', attributes: ['id', 'username'], required: false },
+        { model: Post, attributes: ['id', 'caption'], required: false },
       ],
       order: [['createdAt', 'DESC']],
     });

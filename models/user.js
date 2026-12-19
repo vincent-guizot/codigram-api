@@ -25,6 +25,29 @@ module.exports = (sequelize, DataTypes) => {
         foreignKey: 'actorId',
         onDelete: 'CASCADE',
       });
+      // Relasi Follows
+      User.hasMany(models.Follow, {
+        as: 'followingRelations',
+        foreignKey: 'followerId',
+        onDelete: 'CASCADE',
+      });
+      User.hasMany(models.Follow, {
+        as: 'followerRelations',
+        foreignKey: 'followingId',
+        onDelete: 'CASCADE',
+      });
+      User.belongsToMany(models.User, {
+        through: models.Follow,
+        as: 'following',
+        foreignKey: 'followerId',
+        otherKey: 'followingId',
+      });
+      User.belongsToMany(models.User, {
+        through: models.Follow,
+        as: 'followers',
+        foreignKey: 'followingId',
+        otherKey: 'followerId',
+      });
     }
 
     // Pastikan password tidak pernah ikut ter-serialize ke response

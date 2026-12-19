@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
-const { User, Profile } = require('../models');
+const db = require('../models');
+const { User, Profile, sequelize } = db;
 const JwtUtil = require('../utils/JwtUtil');
 const AppError = require('../utils/AppError');
 
@@ -18,12 +19,17 @@ class AuthService {
 
     const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
 
-    const user = await User.create({ username, email, password: hashedPassword });
+    return await sequelize.transaction(async (t) => {
+      const user = await User.create(
+        { username, email, password: hashedPassword },
+        { transaction: t }
+      );
 
-    // Setiap user otomatis punya profile kosong (relasi 1-1)
-    await Profile.create({ userId: user.id });
+      // Setiap user otomatis punya profile kosong (relasi 1-1)
+      await Profile.create({ userId: user.id }, { transaction: t });
 
-    return user;
+      return user;
+    });
   }
 
   async login({ email, password }) {
