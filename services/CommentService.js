@@ -1,4 +1,4 @@
-const { Comment, Post, User } = require('../models');
+const { Comment, Post, User, Profile } = require('../models');
 const AppError = require('../utils/AppError');
 const notificationService = require('./NotificationService');
 
@@ -16,10 +16,21 @@ class CommentService {
     });
 
     // Beri tahu pemilik post kalau post-nya dikomentari orang lain
-    await notificationService.notify({ type: 'comment', actor: currentUser, post });
+    await notificationService.notify({
+      type: 'comment',
+      actor: currentUser,
+      post,
+      commentMessage: message,
+    });
 
     return Comment.findByPk(comment.id, {
-      include: [{ model: User, attributes: ['id', 'username'] }],
+      include: [
+        {
+          model: User,
+          attributes: ['id', 'username'],
+          include: [{ model: Profile, attributes: ['fullName', 'avatarUrl'] }],
+        },
+      ],
     });
   }
 
