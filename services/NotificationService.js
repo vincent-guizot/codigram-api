@@ -1,4 +1,4 @@
-const { Notification, User, Post } = require('../models');
+const { Notification, User, Profile, Post } = require('../models');
 const AppError = require('../utils/AppError');
 
 class NotificationService {
@@ -6,17 +6,19 @@ class NotificationService {
    * Dipanggil secara internal oleh LikeService/CommentService.
    * Tidak membuat notifikasi kalau actor === recipient (like/comment post sendiri).
    */
-  async notify({ type, actor, post }) {
+  async notify({ type, actor, post, commentMessage }) {
     if (post.userId === actor.id) return null;
 
     // req.user (dari JWT) cuma berisi { id, role }, jadi ambil username asli dari DB
     const actorUser = await User.findByPk(actor.id, { attributes: ['id', 'username'] });
     const actorName = actorUser ? actorUser.username : 'Someone';
 
-    const message =
-      type === 'like'
-        ? `${actorName} menyukai post kamu`
-        : `${actorName} mengomentari post kamu`;
+    let message = `${actorName} mengomentari post kamu`;
+    if (type === 'like') {
+      message = `${actorName} menyukai post kamu`;
+    } else if (type === 'comment' && commentMessage) {
+      message = `commented: ${commentMessage}`;
+    }
 
     return Notification.create({
       type,
@@ -31,8 +33,14 @@ class NotificationService {
     return Notification.findAll({
       where: { recipientId: userId },
       include: [
-        { model: User, as: 'actor', attributes: ['id', 'username'], required: false },
-        { model: Post, attributes: ['id', 'caption'], required: false },
+        {
+          model: User,
+          as: 'actor',
+          attributes: ['id', 'username'],
+          include: [{ model: Profile, attributes: ['fullName', 'avatarUrl'] }],
+          required: false,
+        },
+        { model: Post, attributes: ['id', 'caption', 'imageUrl'], required: false },
       ],
       order: [['createdAt', 'DESC']],
     });
