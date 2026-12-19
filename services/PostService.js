@@ -1,6 +1,6 @@
 const { Op } = require('sequelize');
 const db = require('../models');
-const { Post, User, Category, Comment } = db;
+const { Post, User, Profile, Category, Comment } = db;
 const AppError = require('../utils/AppError');
 
 // Subquery COUNT(*) ke tabel Likes, di-attach sebagai kolom virtual "likesCount"
@@ -9,6 +9,14 @@ const likesCountAttribute = [
     '(SELECT COUNT(*)::int FROM "Likes" WHERE "Likes"."postId" = "Post"."id")',
   ),
   'likesCount',
+];
+
+// Subquery COUNT(*) ke tabel Comments, di-attach sebagai kolom virtual "commentsCount"
+const commentsCountAttribute = [
+  db.sequelize.literal(
+    '(SELECT COUNT(*)::int FROM "Comments" WHERE "Comments"."postId" = "Post"."id")',
+  ),
+  'commentsCount',
 ];
 
 // Subquery EXISTS ke tabel Likes untuk mengecek apakah user yang sedang login sudah me-like post ini
@@ -26,13 +34,24 @@ const getIsLikedAttribute = (userId) => {
 };
 
 class PostService {
-  async findAll({ categoryId, userId, search, page, limit, currentUserId, feed } = {}) {
+  async findAll({ categoryId, userId, search, page, limit, currentUserId, feed, likedBy } = {}) {
     const where = {};
     if (categoryId) {
       where.categoryId = Number(categoryId);
     }
     if (userId) {
       where.userId = Number(userId);
+    }
+    if (likedBy) {
+      const cleanLikedById = parseInt(likedBy, 10);
+      if (!Number.isNaN(cleanLikedById)) {
+        where[Op.and] = [
+          ...(where[Op.and] || []),
+          db.sequelize.literal(
+            `EXISTS (SELECT 1 FROM "Likes" WHERE "Likes"."postId" = "Post"."id" AND "Likes"."userId" = ${cleanLikedById})`
+          ),
+        ];
+      }
     }
     if (feed === 'following') {
       if (!currentUserId) {
@@ -48,15 +67,29 @@ class PostService {
       }
     }
     if (search && search.trim()) {
-      where.caption = { [Op.iLike]: `%${search.trim()}%` };
+      const trimmedSearch = search.trim();
+      const escapedPattern = db.sequelize.escape(`%${trimmedSearch}%`);
+      where[Op.or] = [
+        { caption: { [Op.iLike]: `%${trimmedSearch}%` } },
+        db.sequelize.literal(
+          `EXISTS (SELECT 1 FROM "Users" LEFT JOIN "Profiles" ON "Profiles"."userId" = "Users"."id" WHERE "Users"."id" = "Post"."userId" AND ("Users"."username" ILIKE ${escapedPattern} OR "Profiles"."fullName" ILIKE ${escapedPattern}))`
+        ),
+        db.sequelize.literal(
+          `EXISTS (SELECT 1 FROM "Categories" WHERE "Categories"."id" = "Post"."categoryId" AND "Categories"."name" ILIKE ${escapedPattern})`
+        ),
+      ];
     }
 
     const attributes = {
-      include: [likesCountAttribute, getIsLikedAttribute(currentUserId)],
+      include: [likesCountAttribute, commentsCountAttribute, getIsLikedAttribute(currentUserId)],
     };
 
     const include = [
-      { model: User, attributes: ['id', 'username'] },
+      {
+        model: User,
+        attributes: ['id', 'username'],
+        include: [{ model: Profile, attributes: ['fullName', 'avatarUrl'] }],
+      },
       { model: Category, attributes: ['id', 'name'] },
     ];
 
@@ -100,14 +133,24 @@ class PostService {
   async findById(id, currentUserId = null) {
     const post = await this._getPostOr404(id, {
       attributes: {
-        include: [likesCountAttribute, getIsLikedAttribute(currentUserId)],
+        include: [likesCountAttribute, commentsCountAttribute, getIsLikedAttribute(currentUserId)],
       },
       include: [
-        { model: User, attributes: ['id', 'username'] },
+        {
+          model: User,
+          attributes: ['id', 'username'],
+          include: [{ model: Profile, attributes: ['fullName', 'avatarUrl'] }],
+        },
         { model: Category, attributes: ['id', 'name'] },
         {
           model: Comment,
-          include: [{ model: User, attributes: ['id', 'username'] }],
+          include: [
+            {
+              model: User,
+              attributes: ['id', 'username'],
+              include: [{ model: Profile, attributes: ['fullName', 'avatarUrl'] }],
+            },
+          ],
         },
         {
           // Daftar user yang like post ini, lewat tabel junction Likes (Task 2, relasi M-N)
