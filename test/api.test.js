@@ -209,3 +209,42 @@ describe('FollowService Validation Tests', () => {
     );
   });
 });
+
+describe('PostController Query Forwarding Tests', () => {
+  const postController = require('../controllers/PostController');
+  const postService = require('../services/PostService');
+
+  it('should forward likedBy, search, categoryId, and currentUserId to PostService.findAll', async () => {
+    const originalFindAll = postService.findAll;
+    let capturedArgs = null;
+
+    postService.findAll = async (args) => {
+      capturedArgs = args;
+      return [];
+    };
+
+    try {
+      const req = {
+        query: { categoryId: '2', search: 'coffee', likedBy: '7', feed: 'following' },
+        user: { id: 7, role: 'user' },
+      };
+      const res = {
+        status() {
+          return this;
+        },
+        json() {
+          return this;
+        },
+      };
+
+      await postController.getAll(req, res, () => {});
+      assert.equal(capturedArgs.categoryId, '2');
+      assert.equal(capturedArgs.search, 'coffee');
+      assert.equal(capturedArgs.likedBy, '7');
+      assert.equal(capturedArgs.feed, 'following');
+      assert.equal(capturedArgs.currentUserId, 7);
+    } finally {
+      postService.findAll = originalFindAll;
+    }
+  });
+});
